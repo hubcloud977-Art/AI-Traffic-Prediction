@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowSight AI | Scenario explorer</title>
+<meta name="theme-color" content="#081326"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081326;color:white;font:16px/1.5 system-ui}main{max-width:940px;margin:auto;padding:5vh 5%}header{display:flex;align-items:center;gap:12px;font-weight:700}img{border-radius:12px}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.045em;margin:26px 0 4px}p{margin:0 0 22px;color:#bfd0e7}
+section{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;background:#132846}
+form,article{padding:clamp(18px,3vw,32px)}form{background:#f4f7fb;color:#101a2d}label{font-weight:650;font-size:14px}
+select,input,button{font:inherit;width:100%;padding:10px;border:1px solid #bccadd;border-radius:9px;background:white;color:inherit;margin:4px 0 12px}
+button{background:#184fce;color:white;font-weight:bold;cursor:pointer;border:none;margin-bottom:0}
+b{display:block;font-size:52px;letter-spacing:-.05em;color:#5eead4}small{color:#b5cbe6;letter-spacing:.08em}ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;border-bottom:1px solid #34506a;padding:6px 0}footer{margin-top:20px;color:#b5cbe6;font-size:14px}
+#chart{display:flex;align-items:end;gap:3px;height:92px}i{background:#5783be;flex:1;border-radius:3px 3px 0 0}i.active{background:#5eead4}
+@media(max-width:700px){section{grid-template-columns:1fr}main{padding-top:20px}}
+</style>
+<main><header><img src="192.png" width="40" alt="">FlowSight AI</header>
+<h1>Explore traffic scenarios</h1><p>Change the conditions to compare congestion scores across a day.</p>
+<section><form><div class="formgrid"><div class="field"><label for="hour">Hour (0–23)</label><input required id="hour" type="number" min="0" max="23" value="8"></div><div class="field"><label for="day">Day type</label><select id="day"><option value="weekday">Weekday</option><option value="weekend">Weekend</option></select></div><div class="field"><label for="weather">Weather</label><select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="severe">Snow / severe weather</option></select></div><div class="field"><label for="demand">Road demand</label><select id="demand"><option value="normal">Normal</option><option value="busy">Busy corridor</option><option value="quiet">Quiet corridor</option></select></div></div>
+<button>Calculate score</button></form>
+<article aria-live="polite"><small id="time"></small><b id="total"></b><div id="level"></div><ul></ul>
+<small>24 HOURS · SELECTED HOUR IN MINT</small><div id="chart" role="img"></div><div style="display:flex;justify-content:space-between"><span>00</span><span>12</span><span>23</span></div></article></section>
+<footer>Academic simulation only. Fixed rules generate the scores. No live traffic data or trained model is used. Do not use for travel decisions.</footer></main>
+<script>
+const el=id=>document.getElementById(id);
+const form=document.querySelector('form');
+function calculate(){
+ const hour=Number(el('hour').value);
+ const day=el('day').value==='weekend'?-8:0;
+ const weather={clear:0,rain:10,severe:18}[el('weather').value];
+ const demand={normal:0,quiet:-12,busy:18}[el('demand').value];
+ const peak=h=>(h>=7&&h<=10||h>=16&&h<=19)?35:0;
+ const raw=h=>22+day+weather+demand+peak(h);
+ const score=h=>Math.max(5,Math.min(95,raw(h)));
+ const value=score(hour);
+ el('time').textContent=String(hour).padStart(2,'0')+':00 · DEMO INDEX';
+ el('total').textContent=value+' / 100';
+ el('level').textContent=(value<35?'Low':value<65?'Moderate':'High')+' illustrative congestion';
+ const rows=[['Base',22],['Peak hour',peak(hour)],['Day type',day],['Weather',weather],['Road demand',demand]];
+ if(value!==raw(hour))rows.push(['Limit adjustment',value-raw(hour)]);
+ document.querySelector('ul').innerHTML=rows.map(([label,n])=>'<li>'+label+'<span>'+(n>0?'+':'')+n+'</span></li>').join('');
+ const values=Array.from({length:24},(_,h)=>score(h));
+ el('chart').innerHTML=values.map((n,h)=>'<i title="'+h+':00 — '+n+'" class="'+(h===hour?'active':'')+'" style="height:'+n+'%"></i>').join('');
+ el('chart').setAttribute('aria-label','Hourly scores from midnight: '+values.join(', '));
+}
+form.onsubmit=e=>{e.preventDefault();calculate();if(innerWidth<=700)document.querySelector('article').scrollIntoView()};
+form.oninput=()=>{if(form.checkValidity())calculate();else el('total').textContent='—'};
+calculate();
+if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js');
+</script></html>
